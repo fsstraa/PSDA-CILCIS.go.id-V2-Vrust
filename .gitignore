@@ -14,3 +14,6 @@ data/admin_auth.json
 data/login_attempts.json
 data/submission_attempts.json
 data/sessions/
+
+# Rust build artifacts
+/target/

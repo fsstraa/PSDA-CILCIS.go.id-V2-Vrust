@@ -256,10 +256,10 @@ document.getElementById('kaki-sumber').title = ID.sumber || '';   // teks lengka
     isi: Object.keys(warnaDas).map((n) => ({ warna: warnaDas[n], label: n }))
   });
 
-  /* ---------- Sungai (orde 1 sampai 3) ---------- */
+  /* ---------- Sungai (orde 1 sampai 3, lazy-loaded saat dicentang) ---------- */
   const kanvasSungai = L.canvas({ pane: 'pSungai', padding: 0.5 });
   const gayaSungai = { 1: { color: '#4fc3f7', weight: 3.2 }, 2: { color: '#29b6f6', weight: 1.8 }, 3: { color: '#81d4fa', weight: 1 } };
-  const sungaiLayer = L.geoJSON(window.DATA.sungai, {
+  const sungaiLayer = L.geoJSON(null, {
     pane: 'pSungai',
     renderer: kanvasSungai,
     style: (f) => Object.assign({ opacity: .95, lineCap: 'round' }, gayaSungai[f.properties.orde]),
@@ -269,6 +269,24 @@ document.getElementById('kaki-sumber').title = ID.sumber || '';   // teks lengka
       l.bindTooltip(nama, { sticky: true });
       l.bindPopup(`<b>${nama}</b><br>Orde ${p.orde}${p.das ? '<br>DAS ' + p.das : ''}`);
     }
+  });
+  let sungaiStatus = 'belum';
+  sungaiLayer.on('add', () => {
+    if (sungaiStatus !== 'belum') return;
+    sungaiStatus = 'memuat';
+    const muatSungai = (window.DATA && window.DATA.sungai)
+      ? Promise.resolve()
+      : new Promise((resolve, reject) => {
+          const s = document.createElement('script');
+          s.src = 'data/sungai.js';
+          s.onload = resolve;
+          s.onerror = reject;
+          document.head.appendChild(s);
+        });
+    muatSungai.then(() => {
+      if (window.DATA && window.DATA.sungai) sungaiLayer.addData(window.DATA.sungai);
+      sungaiStatus = 'siap';
+    }).catch(() => { sungaiStatus = 'belum'; });
   });
   Fitur.daftar('sungai', sungaiLayer, false, {
     judul: 'Sungai',
@@ -1526,7 +1544,7 @@ formLogin.addEventListener('submit', (e) => {
     if (g && g.coordinates) scan(g.coordinates);
     return Number.isFinite(minX) ? [(minY + maxY) / 2, (minX + maxX) / 2] : null;
   };
-  const daftarBatasBIG = ({ idItem, judul, dataKey, layanan, kolom, warna, weight, ketJenis }) => {
+  const daftarBatasBIG = ({ idItem, judul, dataKey, scriptSrc, layanan, kolom, warna, weight, ketJenis }) => {
     const opsi = {
       pane: 'pAdm',
       renderer: kanvasAdm,
@@ -1545,55 +1563,36 @@ formLogin.addEventListener('submit', (e) => {
       }
     };
     const legenda = { judul, isi: [{ garis: true, warna, tebal: weight, label: `${judul} (BIG)`, gelap: true }] };
-    const dataLokal = (window.DATA || {})[dataKey];
-    if (dataLokal && Array.isArray(dataLokal.features) && dataLokal.features.length) {
-      const geo = L.geoJSON(dataLokal, opsi);
-      const minZoomLabel = idItem === 'batas-kec' ? 9 : 11;
-      const clsLabel = idItem === 'batas-kec' ? 'label-kec' : 'label-desakel';
-      const labelGrup = L.layerGroup();
-      const labelMarkers = dataLokal.features.map((f) => {
-        const p = f.properties || {};
-        const nama = p.NAMOBJ || p.WADMKD || p.WADMKC || '';
-        const center = nama ? pusatBbox(f.geometry) : null;
-        if (!center) return null;
-        return L.marker(center, {
-          interactive: false, keyboard: false,
-          icon: L.divIcon({ className: clsLabel, html: `<span>${esc(nama)}</span>`, iconSize: [0, 0] })
-        });
-      }).filter(Boolean);
-      const grup = L.layerGroup([geo, labelGrup]);
-      let rafLabel = 0;
-      const aturLabel = () => {
-        if (rafLabel) cancelAnimationFrame(rafLabel);
-        rafLabel = requestAnimationFrame(() => {
-          labelGrup.clearLayers();
-          if (!peta.hasLayer(grup) || peta.getZoom() < minZoomLabel) return;
-          const batas = peta.getBounds();
-          const maks = isMobile ? 40 : 120;
-          let count = 0;
-          for (let i = 0; i < labelMarkers.length && count < maks; i++) {
-            const m = labelMarkers[i];
-            if (batas.contains(m.getLatLng())) { labelGrup.addLayer(m); count++; }
-          }
-        });
-      };
-      grup.on('add remove', aturLabel);
-      peta.on('zoomend moveend', aturLabel);
-      Fitur.daftar(idItem, grup, true, legenda);
-      return;
-    }
+    const muatBatas = () => {
+      const lokal = (window.DATA || {})[dataKey];
+      if (lokal && Array.isArray(lokal.features) && lokal.features.length) return Promise.resolve(lokal);
+      if (!scriptSrc) return ambilSemua(`${BIG_BATAS}${layanan}/MapServer/0`, WHERE_BODEBEK, kolom);
+      return new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = scriptSrc;
+        s.onload = () => {
+          const loaded = (window.DATA || {})[dataKey];
+          if (loaded && Array.isArray(loaded.features)) resolve(loaded);
+          else reject(new Error('Data lokal kosong'));
+        };
+        s.onerror = reject;
+        document.head.appendChild(s);
+      }).catch(() => ambilSemua(`${BIG_BATAS}${layanan}/MapServer/0`, WHERE_BODEBEK, kolom));
+    };
     layerMalas({
-      idItem, judul, sumber: 'Geoservice BIG', nyalaAwal: true,
-      muat: () => ambilSemua(`${BIG_BATAS}${layanan}/MapServer/0`, WHERE_BODEBEK, kolom),
+      idItem, judul, sumber: 'Data Wilayah BIG', nyalaAwal: false,
+      muat: muatBatas,
       opsi, legenda
     });
   };
   daftarBatasBIG({
-    idItem: 'batas-kec', judul: 'Batas Kecamatan', dataKey: 'admKecamatan', layanan: 'BATAS_KECAMATAN_AR',
+    idItem: 'batas-kec', judul: 'Batas Kecamatan', dataKey: 'admKecamatan',
+    scriptSrc: 'data/batas-kecamatan.js?v=20261229-batas-big', layanan: 'BATAS_KECAMATAN_AR',
     kolom: 'NAMOBJ,WADMKC,WADMKK,LUASWH', warna: '#ffd54f', weight: 1.4, ketJenis: 'Kecamatan'
   });
   daftarBatasBIG({
-    idItem: 'batas-desakel', judul: 'Batas Desa/Kelurahan', dataKey: 'admDesaKel', layanan: 'BATAS_DESAKEL_AR',
+    idItem: 'batas-desakel', judul: 'Batas Desa/Kelurahan', dataKey: 'admDesaKel',
+    scriptSrc: 'data/batas-desakel.js?v=20261229-batas-big', layanan: 'BATAS_DESAKEL_AR',
     kolom: 'NAMOBJ,WADMKD,WADMKC,WADMKK,LUASWH', warna: '#ff80ab', weight: 0.9, ketJenis: 'Desa / Kelurahan'
   });
 })();
