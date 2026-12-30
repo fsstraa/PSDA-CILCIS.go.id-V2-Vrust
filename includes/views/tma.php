@@ -89,10 +89,10 @@
         </div>
       </div>
 
-      <!-- Popup Modal Peta WebGIS Interaktif -->
-      <div id="webgisMapModal" class="fixed inset-0 z-50 hidden bg-slate-900/75 p-3 sm:p-5 flex items-center justify-center" role="dialog" aria-modal="true" aria-labelledby="webgisMapModalTitle">
-        <div class="w-full h-full max-w-[1440px] mx-auto bg-white rounded-2xl overflow-hidden shadow-2xl border border-slate-200 flex flex-col">
-          <div class="bg-white border-b border-slate-200 px-4 sm:px-6 py-3 grid grid-cols-1 md:grid-cols-3 items-center gap-3 shrink-0">
+      <!-- Popup Modal Peta WebGIS Interaktif (Layar Penuh) -->
+      <div id="webgisMapModal" class="fixed inset-0 z-50 hidden bg-slate-900 p-0 flex items-stretch justify-stretch" role="dialog" aria-modal="true" aria-labelledby="webgisMapModalTitle">
+        <div class="w-full h-full bg-white rounded-none overflow-hidden flex flex-col">
+          <div class="bg-white border-b border-slate-200 px-3 sm:px-5 py-2 grid grid-cols-1 md:grid-cols-3 items-center gap-2 shrink-0">
             <div class="min-w-0 text-center md:text-left">
               <h3 id="webgisMapModalTitle" class="text-sm sm:text-base font-black text-jabar-navy truncate">Peta Interaktif WebGIS WS Ciliwung-Cisadane</h3>
               <p class="text-[11px] text-slate-500 truncate">Wilayah sungai, irigasi, situ, dan batas administrasi.</p>
@@ -117,7 +117,7 @@
           <div class="flex-1 bg-slate-100 relative">
             <iframe
               id="webgisTmaFrame"
-              data-src="webgis/index.html?embed=1&v=20261230-wilayah2"
+              data-src="webgis/index.html?embed=1&v=20261230-fullscreen"
               class="w-full h-full border-0 block"
               title="WebGIS Sumber Daya Air UPTD PSDA WS Ciliwung-Cisadane"
               allowfullscreen>
