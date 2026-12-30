@@ -1258,26 +1258,7 @@ async function bacaShp(base, namaDI) {
       marker.addTo(tmaLiveLayer);
     });
   }
-  muatTMARealtimeLayer();
-  window.addEventListener('message', (e) => {
-    if (e && e.data === 'refresh-webgis-tma') muatTMARealtimeLayer();
-  });
-  Fitur.daftar('tma-realtime', tmaLiveLayer, true, {
-    judul: 'Titik TMA (BBWS & DSDA)',
-    isi: [
-      { warna: '#10b981', label: 'Normal' },
-      { warna: '#0284c7', label: 'Siaga 4' },
-      { warna: '#f59e0b', label: 'Siaga 3' },
-      { warna: '#dc2626', label: 'Siaga 2 / Siaga 1' }
-    ]
-  });
-
-  /* ---------- PCH ---------- */
-  layerDSDA({
-    idItem: id('PCH', 'pch'), judul: 'Pos Curah Hujan', nomor: [4, 8, 6], warna: '#0b6fb8',
-    tambahanAwal: (window.DATA || {}).posPCH,
-    legenda: { judul: 'Pos Curah Hujan (PCH)', isi: [{ warna: '#0b6fb8', label: 'Pos curah hujan (BBWS / DSDA Jabar)' }] }
-  });
+  /* Titik TMA & PCH dihapus dari layer peta sesuai permintaan */
 
   /* ---------- PDA: 2 pos acuan Ciliwung (data lokal) + pos BBWS/UPTD + pos Dinas SDA Jabar ---------- */
   const PDA_CILIWUNG = { type: 'FeatureCollection', features: [
