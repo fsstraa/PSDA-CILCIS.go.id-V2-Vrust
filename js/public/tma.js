@@ -1,4 +1,4 @@
-﻿/**
+/**
  * ------------------------------------------------------------------------------
  * 4. RENDER REAL-TIME MONITORING TINGGI MUKA AIR (TMA)
  * ------------------------------------------------------------------------------
@@ -475,7 +475,7 @@ function openWebgisMapModal() {
   document.body.style.overflow = 'hidden';
   const frame = document.getElementById('webgisTmaFrame');
   if (frame && !frame.getAttribute('src')) {
-    frame.setAttribute('src', frame.getAttribute('data-src') || 'webgis/index.html?embed=1&v=20261229-batas-big-14');
+    frame.setAttribute('src', frame.getAttribute('data-src') || 'webgis/index.html?embed=1&v=20261230-no-status-tma');
   }
   try {
     if (frame && frame.contentWindow) {
