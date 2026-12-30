@@ -1531,36 +1531,182 @@ formLogin.addEventListener('submit', (e) => {
       }
     };
     const legenda = { judul, isi: [{ garis: true, warna, tebal: weight, label: `${judul} (BIG)`, gelap: true }] };
-    const muatBatas = () => {
-      const lokal = (window.DATA || {})[dataKey];
-      if (lokal && Array.isArray(lokal.features) && lokal.features.length) return Promise.resolve(lokal);
-      if (!scriptSrc) return ambilSemua(`${BIG_BATAS}${layanan}/MapServer/0`, WHERE_BODEBEK, kolom);
-      return new Promise((resolve, reject) => {
-        const s = document.createElement('script');
-        s.src = scriptSrc;
-        s.onload = () => {
-          const loaded = (window.DATA || {})[dataKey];
-          if (loaded && Array.isArray(loaded.features)) resolve(loaded);
-          else reject(new Error('Data lokal kosong'));
-        };
-        s.onerror = reject;
-        document.head.appendChild(s);
-      }).catch(() => ambilSemua(`${BIG_BATAS}${layanan}/MapServer/0`, WHERE_BODEBEK, kolom));
+    const minZoomLabel = idItem === 'batas-kec' ? 9 : 11;
+    const clsLabel = idItem === 'batas-kec' ? 'label-kec' : 'label-desakel';
+    const geo = L.geoJSON(null, opsi);
+    const labelGrup = L.layerGroup();
+    const grup = L.layerGroup([geo, labelGrup]);
+    let labelMarkers = [];
+    let status = 'belum';
+    let rafLabel = 0;
+
+    const aturLabel = () => {
+      if (rafLabel) cancelAnimationFrame(rafLabel);
+      rafLabel = requestAnimationFrame(() => {
+        labelGrup.clearLayers();
+        if (!peta.hasLayer(grup) || peta.getZoom() < minZoomLabel) return;
+        const batas = peta.getBounds();
+        const maks = isMobile ? 35 : 80;
+        let count = 0;
+        for (let i = 0; i < labelMarkers.length && count < maks; i++) {
+          const m = labelMarkers[i];
+          if (batas.contains(m.getLatLng())) {
+            labelGrup.addLayer(m);
+            count++;
+          }
+        }
+      });
     };
-    layerMalas({
-      idItem, judul, sumber: 'Data Wilayah BIG', nyalaAwal: false,
-      muat: muatBatas,
-      opsi, legenda
+
+    const isiData = (gj) => {
+      geo.addData(gj);
+      labelMarkers = (gj.features || []).map((f) => {
+        const p = f.properties || {};
+        const nama = p.NAMOBJ || p.WADMKD || p.WADMKC || '';
+        const center = nama ? pusatBbox(f.geometry) : null;
+        if (!center) return null;
+        return L.marker(center, {
+          interactive: false,
+          keyboard: false,
+          icon: L.divIcon({ className: clsLabel, html: `<span>${esc(nama)}</span>`, iconSize: [0, 0] })
+        });
+      }).filter(Boolean);
+      status = 'siap';
+      aturLabel();
+    };
+
+    grup.on('add', () => {
+      aturLabel();
+      if (status !== 'belum') return;
+      status = 'memuat';
+      pesan(`${judul}: memuat data wilayah…`);
+      const lokal = (window.DATA || {})[dataKey];
+      const pMuat = (lokal && Array.isArray(lokal.features) && lokal.features.length)
+        ? Promise.resolve(lokal)
+        : (scriptSrc
+            ? new Promise((resolve, reject) => {
+                const s = document.createElement('script');
+                s.src = scriptSrc;
+                s.onload = () => {
+                  const loaded = (window.DATA || {})[dataKey];
+                  if (loaded && Array.isArray(loaded.features)) resolve(loaded);
+                  else reject(new Error('Data lokal kosong'));
+                };
+                s.onerror = reject;
+                document.head.appendChild(s);
+              }).catch(() => ambilSemua(`${BIG_BATAS}${layanan}/MapServer/0`, WHERE_BODEBEK, kolom))
+            : ambilSemua(`${BIG_BATAS}${layanan}/MapServer/0`, WHERE_BODEBEK, kolom));
+
+      pMuat.then((gj) => {
+        isiData(gj);
+        pesan(`${judul}: ${(gj.features || []).length.toLocaleString('id-ID')} wilayah dimuat.`);
+      }).catch((e) => {
+        status = 'belum';
+        console.warn('Gagal memuat', idItem, e);
+        pesan(`${judul}: gagal memuat data wilayah.`);
+      });
     });
+    grup.on('remove', aturLabel);
+    peta.on('zoomend moveend', aturLabel);
+    Fitur.daftar(idItem, grup, false, legenda);
   };
   daftarBatasBIG({
     idItem: 'batas-kec', judul: 'Batas Kecamatan', dataKey: 'admKecamatan',
-    scriptSrc: 'data/batas-kecamatan.js?v=20261229-batas-big', layanan: 'BATAS_KECAMATAN_AR',
+    scriptSrc: 'data/batas-kecamatan.js?v=20261230-wilayah', layanan: 'BATAS_KECAMATAN_AR',
     kolom: 'NAMOBJ,WADMKC,WADMKK,LUASWH', warna: '#ffd54f', weight: 1.4, ketJenis: 'Kecamatan'
   });
   daftarBatasBIG({
     idItem: 'batas-desakel', judul: 'Batas Desa/Kelurahan', dataKey: 'admDesaKel',
-    scriptSrc: 'data/batas-desakel.js?v=20261229-batas-big', layanan: 'BATAS_DESAKEL_AR',
+    scriptSrc: 'data/batas-desakel.js?v=20261230-wilayah', layanan: 'BATAS_DESAKEL_AR',
     kolom: 'NAMOBJ,WADMKD,WADMKC,WADMKK,LUASWH', warna: '#ff80ab', weight: 0.9, ketJenis: 'Desa / Kelurahan'
+  });
+
+  /* ---------- Pencarian Wilayah Administrasi Otomatis ---------- */
+  const sorotGrup = L.layerGroup().addTo(peta);
+  function nyalakanLayerBatas(layerId) {
+    const cb = document.querySelector(`#menu input[data-layer="${layerId}"]`);
+    if (cb && !cb.checked) {
+      cb.checked = true;
+      cb.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  }
+  function arahkanKeWilayah(item) {
+    if (!item || !item.b) return;
+    const layerId = item.j === 'kab' ? 'batas-adm' : (item.j === 'kec' ? 'batas-kec' : 'batas-desakel');
+    nyalakanLayerBatas(layerId);
+    peta.fitBounds([[item.b[0], item.b[1]], [item.b[2], item.b[3]]], { padding: [36, 36], maxZoom: item.j === 'des' ? 14 : 12 });
+    sorotGrup.clearLayers();
+    if (item.p) {
+      const labelJenis = item.j === 'kab' ? 'Kabupaten/Kota' : (item.j === 'kec' ? 'Kecamatan' : 'Desa/Kelurahan');
+      const sub = [item.c ? `Kec. ${item.c}` : '', item.k].filter(Boolean).join(' · ');
+      L.circleMarker(item.p, { radius: 8, color: '#f2b705', weight: 3, fillColor: '#0a2e5c', fillOpacity: 0.9 })
+        .bindPopup(`<b>${esc(item.n)}</b><br>${labelJenis}${sub ? `<br>${esc(sub)}` : ''}`)
+        .addTo(sorotGrup)
+        .openPopup();
+    }
+  }
+  function cariItemWilayah(q) {
+    const s = String(q || '').trim().toLowerCase();
+    const list = window.WILAYAH_INDEX || [];
+    if (!s) return [];
+    const exact = [];
+    const partial = [];
+    for (let i = 0; i < list.length; i++) {
+      const it = list[i];
+      const n = (it.n || '').toLowerCase();
+      if (n.startsWith(s)) exact.push(it);
+      else if (n.includes(s) || (it.k || '').toLowerCase().includes(s) || (it.c || '').toLowerCase().includes(s)) partial.push(it);
+      if (exact.length + partial.length >= 12) break;
+    }
+    return exact.concat(partial).slice(0, 10);
+  }
+  const cariInput = document.getElementById('cari-wilayah-input');
+  const cariHasil = document.getElementById('cari-wilayah-hasil');
+  if (cariInput && cariHasil) {
+    const renderHasil = () => {
+      const matches = cariItemWilayah(cariInput.value);
+      if (!matches.length) {
+        cariHasil.hidden = true;
+        cariHasil.innerHTML = '';
+        return;
+      }
+      cariHasil.hidden = false;
+      cariHasil.innerHTML = matches.map((m, idx) => {
+        const tag = m.j === 'kab' ? 'Kab/Kota' : (m.j === 'kec' ? 'Kecamatan' : 'Desa/Kel');
+        const info = [m.c ? `Kec. ${m.c}` : '', m.k].filter(Boolean).join(', ');
+        return `<button type="button" class="cari-wilayah-item" data-idx="${idx}"><span><b>${esc(m.n)}</b>${info ? ` <small>(${esc(info)})</small>` : ''}</span><small>${tag}</small></button>`;
+      }).join('');
+      cariHasil.querySelectorAll('.cari-wilayah-item').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const item = matches[Number(btn.dataset.idx)];
+          cariInput.value = item.n;
+          cariHasil.hidden = true;
+          arahkanKeWilayah(item);
+        });
+      });
+    };
+    cariInput.addEventListener('input', renderHasil);
+    cariInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const matches = cariItemWilayah(cariInput.value);
+        if (matches.length) {
+          cariInput.value = matches[0].n;
+          cariHasil.hidden = true;
+          arahkanKeWilayah(matches[0]);
+        }
+      }
+    });
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('#cari-wilayah-box')) cariHasil.hidden = true;
+    });
+  }
+  window.addEventListener('message', (e) => {
+    if (!e || !e.data || e.data.type !== 'cari-wilayah') return;
+    const item = e.data.item || cariItemWilayah(e.data.query)[0];
+    if (item) {
+      if (cariInput) cariInput.value = item.n;
+      arahkanKeWilayah(item);
+    }
   });
 })();

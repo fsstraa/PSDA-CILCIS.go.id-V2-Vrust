@@ -74,6 +74,10 @@
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
         <span>Layer Peta</span>
       </button>
+      <div id="cari-wilayah-box" class="cari-wilayah-box" role="search" aria-label="Cari wilayah administrasi">
+        <input id="cari-wilayah-input" type="search" placeholder="Cari Kab/Kota, Kecamatan, Desa..." autocomplete="off" aria-label="Cari wilayah administrasi">
+        <div id="cari-wilayah-hasil" class="cari-wilayah-hasil" hidden></div>
+      </div>
     </main>
     <section id="legenda" class="legenda" aria-label="Legenda" hidden></section>
   </div>
@@ -89,9 +93,10 @@
   <script src="data/das.js"></script>
   <script src="data/situ.js"></script>
   <script src="data/pos-hidrologi.js?v=20261229-batas-big-9"></script>
+  <script src="data/wilayah-index.js?v=20261230-wilayah"></script>
   <script src="https://unpkg.com/shpjs@4.0.4/dist/shp.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
-  <script src="js/config.js?v=20261230-no-tma"></script>
-  <script src="js/app.js?v=20261230-no-tma"></script>
+  <script src="js/config.js?v=20261230-wilayah2"></script>
+  <script src="js/app.js?v=20261230-wilayah2"></script>
 </body>
 </html>

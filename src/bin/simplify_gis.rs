@@ -47,9 +47,13 @@ fn dp_step(pts: &[[f64; 2]], first: usize, last: usize, sq_tol: f64, keep: &mut 
     }
 }
 
+fn round5(v: f64) -> f64 {
+    (v * 100_000.0).round() / 100_000.0
+}
+
 fn simplify_line(pts: &[[f64; 2]], tol: f64) -> Vec<[f64; 2]> {
     if pts.len() <= 2 {
-        return pts.to_vec();
+        return pts.iter().map(|p| [round5(p[0]), round5(p[1])]).collect();
     }
     let mut keep = vec![false; pts.len()];
     keep[0] = true;
@@ -61,10 +65,6 @@ fn simplify_line(pts: &[[f64; 2]], tol: f64) -> Vec<[f64; 2]> {
         .filter(|(i, _)| keep[*i])
         .map(|(_, p)| [round5(p[0]), round5(p[1])])
         .collect()
-}
-
-fn round5(v: f64) -> f64 {
-    (v * 100_000.0).round() / 100_000.0
 }
 
 fn parse_pts(arr: &[Value]) -> Vec<[f64; 2]> {
@@ -146,57 +146,150 @@ fn simplify_geometry(geom: &mut Value, tol: f64) {
     }
 }
 
-fn simplify_js_geojson(path: &Path, tol: f64) -> Result<(), String> {
-    let raw = fs::read_to_string(path).map_err(|e| e.to_string())?;
-    let before = raw.len();
-
-    let json_start = raw
-        .find("{\"type\"")
-        .ok_or_else(|| format!("No GeoJSON found in {}", path.display()))?;
-    let prefix = raw[..json_start].trim_end();
-    let mut json_part = raw[json_start..].trim();
-    if let Some(stripped) = json_part.strip_suffix(';') {
-        json_part = stripped.trim();
-    }
-
-    let mut val: Value = serde_json::from_str(json_part).map_err(|e| e.to_string())?;
-    if let Some(features) = val.get_mut("features").and_then(|v| v.as_array_mut()) {
-        for feat in features.iter_mut() {
-            if let Some(geom) = feat.get_mut("geometry") {
-                simplify_geometry(geom, tol);
+fn split_js_geojson(raw: &str) -> Result<(&str, Value), String> {
+    let marker = "= {";
+    let mut search_from = 0;
+    while let Some(pos) = raw[search_from..].find(marker) {
+        let abs = search_from + pos;
+        let json_start = abs + 2; // points to '{'
+        let mut json_part = raw[json_start..].trim();
+        if let Some(stripped) = json_part.strip_suffix(';') {
+            json_part = stripped.trim();
+        }
+        if let Ok(val) = serde_json::from_str::<Value>(json_part) {
+            if val.get("features").is_some() {
+                return Ok((raw[..json_start].trim_end(), val));
             }
         }
+        search_from = abs + marker.len();
     }
+    Err("GeoJSON FeatureCollection not found".to_string())
+}
 
-    let compact = serde_json::to_string(&val).map_err(|e| e.to_string())?;
-    let out = format!("{} {};\n", prefix, compact);
-    let after = out.len();
+fn bbox_of_coords(val: &Value, bbox: &mut [f64; 4]) {
+    let Some(arr) = val.as_array() else { return };
+    if arr.len() >= 2 && arr[0].is_f64() && arr[1].is_f64() {
+        let lon = arr[0].as_f64().unwrap();
+        let lat = arr[1].as_f64().unwrap();
+        bbox[0] = bbox[0].min(lat);
+        bbox[1] = bbox[1].min(lon);
+        bbox[2] = bbox[2].max(lat);
+        bbox[3] = bbox[3].max(lon);
+    } else {
+        for item in arr {
+            bbox_of_coords(item, bbox);
+        }
+    }
+}
 
-    fs::write(path, out).map_err(|e| e.to_string())?;
-    println!(
-        "{}: {} KB -> {} KB ({:.1}% reduction)",
-        path.file_name().unwrap().to_string_lossy(),
-        before / 1024,
-        after / 1024,
-        (1.0 - (after as f64 / before as f64)) * 100.0
-    );
-    Ok(())
+fn process_file(path: &Path, tol: f64, simplify: bool) -> Result<Value, String> {
+    let raw = fs::read_to_string(path).map_err(|e| e.to_string())?;
+    let before = raw.len();
+    let (prefix, mut val) = split_js_geojson(&raw)?;
+
+    if simplify {
+        if let Some(features) = val.get_mut("features").and_then(|v| v.as_array_mut()) {
+            for feat in features.iter_mut() {
+                if let Some(geom) = feat.get_mut("geometry") {
+                    simplify_geometry(geom, tol);
+                }
+            }
+        }
+        let compact = serde_json::to_string(&val).map_err(|e| e.to_string())?;
+        let out = format!("{} {};\n", prefix, compact);
+        let after = out.len();
+        fs::write(path, out).map_err(|e| e.to_string())?;
+        println!(
+            "{}: {} KB -> {} KB ({:.1}% reduction)",
+            path.file_name().unwrap().to_string_lossy(),
+            before / 1024,
+            after / 1024,
+            (1.0 - (after as f64 / before as f64)) * 100.0
+        );
+    }
+    Ok(val)
 }
 
 fn main() {
-    let targets = [
-        ("webgis/data/batas-kabkota.js", 0.00045),
-        ("webgis/data/batas-kecamatan.js", 0.00025),
-        ("webgis/data/batas-desakel.js", 0.00018),
-        ("webgis/data/sungai.js", 0.00022),
-    ];
+    let mut index_entries: Vec<Value> = Vec::new();
 
-    for (rel, tol) in targets {
-        let path = Path::new(rel);
-        if path.exists() {
-            if let Err(e) = simplify_js_geojson(path, tol) {
-                eprintln!("Error on {}: {}", rel, e);
+    if let Ok(kab) = process_file(Path::new("webgis/data/batas-kabkota.js"), 0.00045, false) {
+        if let Some(feats) = kab.get("features").and_then(|v| v.as_array()) {
+            for f in feats {
+                let p = &f["properties"];
+                let nama = p["nama"].as_str().unwrap_or("").trim();
+                if nama.is_empty() { continue; }
+                let mut bb = [90.0_f64, 180.0, -90.0, -180.0];
+                bbox_of_coords(&f["geometry"]["coordinates"], &mut bb);
+                if bb[0] <= bb[2] {
+                    index_entries.push(json!({
+                        "n": nama,
+                        "j": "kab",
+                        "k": nama,
+                        "b": [round5(bb[0]), round5(bb[1]), round5(bb[2]), round5(bb[3])],
+                        "p": [round5((bb[0] + bb[2]) / 2.0), round5((bb[1] + bb[3]) / 2.0)]
+                    }));
+                }
             }
         }
     }
+
+    if let Ok(kec) = process_file(Path::new("webgis/data/batas-kecamatan.js"), 0.00028, true) {
+        if let Some(feats) = kec.get("features").and_then(|v| v.as_array()) {
+            for f in feats {
+                let p = &f["properties"];
+                let nama = p["NAMOBJ"].as_str().or_else(|| p["WADMKC"].as_str()).unwrap_or("").trim();
+                let kab = p["WADMKK"].as_str().unwrap_or("").trim();
+                if nama.is_empty() { continue; }
+                let mut bb = [90.0_f64, 180.0, -90.0, -180.0];
+                bbox_of_coords(&f["geometry"]["coordinates"], &mut bb);
+                if bb[0] <= bb[2] {
+                    index_entries.push(json!({
+                        "n": nama,
+                        "j": "kec",
+                        "k": kab,
+                        "b": [round5(bb[0]), round5(bb[1]), round5(bb[2]), round5(bb[3])],
+                        "p": [round5((bb[0] + bb[2]) / 2.0), round5((bb[1] + bb[3]) / 2.0)]
+                    }));
+                }
+            }
+        }
+    }
+
+    if let Ok(des) = process_file(Path::new("webgis/data/batas-desakel.js"), 0.00025, true) {
+        if let Some(feats) = des.get("features").and_then(|v| v.as_array()) {
+            for f in feats {
+                let p = &f["properties"];
+                let nama = p["NAMOBJ"].as_str().or_else(|| p["WADMKD"].as_str()).unwrap_or("").trim();
+                let kec = p["WADMKC"].as_str().unwrap_or("").trim();
+                let kab = p["WADMKK"].as_str().unwrap_or("").trim();
+                if nama.is_empty() { continue; }
+                let mut bb = [90.0_f64, 180.0, -90.0, -180.0];
+                bbox_of_coords(&f["geometry"]["coordinates"], &mut bb);
+                if bb[0] <= bb[2] {
+                    index_entries.push(json!({
+                        "n": nama,
+                        "j": "des",
+                        "c": kec,
+                        "k": kab,
+                        "b": [round5(bb[0]), round5(bb[1]), round5(bb[2]), round5(bb[3])],
+                        "p": [round5((bb[0] + bb[2]) / 2.0), round5((bb[1] + bb[3]) / 2.0)]
+                    }));
+                }
+            }
+        }
+    }
+
+    let _ = process_file(Path::new("webgis/data/sungai.js"), 0.00022, false);
+
+    let idx_js = format!(
+        "window.WILAYAH_INDEX = {};\n",
+        serde_json::to_string(&index_entries).unwrap()
+    );
+    fs::write("webgis/data/wilayah-index.js", &idx_js).expect("write wilayah-index.js");
+    println!(
+        "wilayah-index.js: {} entries ({} KB)",
+        index_entries.len(),
+        idx_js.len() / 1024
+    );
 }

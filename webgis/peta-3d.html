@@ -150,11 +150,11 @@
 
     <h2>Layer</h2>
     <label class="cek"><input type="checkbox" data-layer="batas" checked><i style="height:3px;background:#fff;box-shadow:0 0 0 1px #39444c"></i>Batas kabupaten/kota</label>
-    <label class="cek"><input type="checkbox" data-layer="batas-kec" checked><i style="height:2px;background:#ffd54f;box-shadow:0 0 0 1px #39444c"></i>Batas kecamatan</label>
-    <label class="cek"><input type="checkbox" data-layer="batas-desakel" checked><i style="height:2px;background:#ff80ab;box-shadow:0 0 0 1px #39444c"></i>Batas desa/kelurahan</label>
+    <label class="cek"><input type="checkbox" data-layer="batas-kec"><i style="height:2px;background:#ffd54f;box-shadow:0 0 0 1px #39444c"></i>Batas kecamatan</label>
+    <label class="cek"><input type="checkbox" data-layer="batas-desakel"><i style="height:2px;background:#ff80ab;box-shadow:0 0 0 1px #39444c"></i>Batas desa/kelurahan</label>
     <label class="cek"><input type="checkbox" data-layer="ws"><i style="background:#b026e8"></i>Wilayah Sungai</label>
     <label class="cek"><input type="checkbox" data-layer="das"><i style="background:linear-gradient(90deg,#ffb74d,#aed581,#ba68c8)"></i>Batas DAS</label>
-    <label class="cek"><input type="checkbox" data-layer="sungai" checked><i style="background:#29b6f6"></i>Sungai (orde 1–3)</label>
+    <label class="cek"><input type="checkbox" data-layer="sungai"><i style="background:#29b6f6"></i>Sungai (orde 1–3)</label>
     <label class="cek"><input type="checkbox" data-layer="bendung"><i class="titik" style="background:#6a3fb5"></i>Bendung</label>
     <label class="cek"><input type="checkbox" data-layer="saluran-irigasi"><i style="height:3px;background:#1f77b4"></i>Saluran irigasi</label>
     <label class="cek"><input type="checkbox" data-layer="bangunan-irigasi"><i class="titik" style="background:#ff7f0e"></i>Bangunan irigasi</label>
@@ -164,6 +164,12 @@
 
     <h2>Kelipatan tinggi</h2>
     <div class="geser"><input type="range" id="kelipatan" min="1" max="4" step="0.25" value="1.5" aria-label="Kelipatan tinggi"> <span id="nilaiKelipatan">1,5×</span></div>
+
+    <h2>Cari wilayah</h2>
+    <div style="position:relative;margin-bottom:8px">
+      <input id="cariWilayah3D" type="search" placeholder="Ketik Kab/Kota, Kec, Desa..." autocomplete="off" style="width:100%;padding:7px 10px;border:1px solid #cfd8e3;border-radius:8px;font-size:12px;font-weight:600;color:#0a2e5c">
+      <div id="hasilWilayah3D" hidden style="position:absolute;left:0;right:0;top:100%;margin-top:4px;background:#fff;border:1px solid #cfd8e3;border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.15);max-height:180px;overflow:auto;z-index:10"></div>
+    </div>
 
     <h2>Lompat ke</h2>
     <div class="lokasi" id="lokasi"></div>
@@ -186,15 +192,13 @@
   </footer>
 
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-  <script src="https://unpkg.com/shpjs@4.0.4/dist/shp.min.js"></script>
-  <script src="data/batas-kabkota.js?v=20261229-batas-big"></script>
-  <script src="data/batas-kecamatan.js?v=20261229-batas-big"></script>
-  <script src="data/batas-desakel.js?v=20261229-batas-big"></script>
+  <script src="https://unpkg.com/shpjs@4.0.4/dist/shp.min.js" defer></script>
+  <script src="data/batas-kabkota.js?v=20261230-wilayah"></script>
   <script src="data/ws.js"></script>
   <script src="data/das.js"></script>
-  <script src="data/sungai.js"></script>
   <script src="data/situ.js"></script>
-  <script src="js/config.js?v=20261229-batas-big-7"></script>
+  <script src="data/wilayah-index.js?v=20261230-wilayah"></script>
+  <script src="js/config.js?v=20261230-wilayah2"></script>
   <script>
   (() => {
     'use strict';
@@ -327,7 +331,7 @@
       minZoom: 7.5, maxZoom: 17, maxBounds: [[105.9, -7.4], [107.9, -5.4]],
       maxTileCacheSize: isMobile3D ? 40 : 120,
       fadeDuration: isMobile3D ? 0 : 200,
-      antialias: !isMobile3D
+      antialias: !isMobile3D,
       attributionControl: { compact: true }
     });
     peta.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
@@ -659,16 +663,84 @@
       .map((b) => `<button type="button" data-id="${b.id}" aria-pressed="false"${b.ket ? ` title="${b.ket}"` : ''}>${b.nama}</button>`).join('');
     document.querySelectorAll('#pilihDasar button').forEach((t) => t.addEventListener('click', () => pilihDasar(t.dataset.id)));
 
-    document.querySelectorAll('input[data-layer]').forEach((c) => c.addEventListener('change', () => {
-      const setVis = (k, nyala) => KELOMPOK[k].forEach((id) => { if (peta.getLayer(id)) peta.setLayoutProperty(id, 'visibility', nyala ? 'visible' : 'none'); });
-      setVis(c.dataset.layer, c.checked);
-      if (c.dataset.layer === 'batas') {
-        ['batas-kec', 'batas-desakel'].forEach((sub) => {
-          const el = document.querySelector(`input[data-layer="${sub}"]`);
-          if (el) { el.checked = c.checked; setVis(sub, c.checked); }
-        });
+    const muatSkrip3D = (src) => new Promise((res, rej) => {
+      const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s);
+    });
+    const pastikanLayer3D = async (key) => {
+      if (key === 'batas-kec' && !peta.getSource('batas-kec')) {
+        await muatSkrip3D('data/batas-kecamatan.js?v=20261230-wilayah');
+        const fc = (window.DATA || {}).admKecamatan;
+        if (fc) {
+          peta.addSource('batas-kec', { type: 'geojson', data: fc });
+          peta.addSource('batas-kec-label', { type: 'geojson', data: { type: 'FeatureCollection', features: fc.features.map((f) => { const n = (f.properties || {}).NAMOBJ || (f.properties || {}).WADMKC; const c = n ? (function(g){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;const sc=(a)=>{if(typeof a[0]==='number'){x0=Math.min(x0,a[0]);x1=Math.max(x1,a[0]);y0=Math.min(y0,a[1]);y1=Math.max(y1,a[1]);}else for(let i=0;i<a.length;i++)sc(a[i]);};if(g&&g.coordinates)sc(g.coordinates);return Number.isFinite(x0)?[(x0+x1)/2,(y0+y1)/2]:null;})(f.geometry) : null; return (n&&c)?{type:'Feature',properties:{nama:n},geometry:{type:'Point',coordinates:c}}:null; }).filter(Boolean) } });
+          tambahLayer('batas-kec', { id: 'batas-kec', type: 'line', source: 'batas-kec', paint: { 'line-color': '#ffd54f', 'line-width': 1.4, 'line-opacity': 0.95 } });
+          tambahLayer('batas-kec', { id: 'batas-kec-label', type: 'symbol', source: 'batas-kec-label', minzoom: 9, layout: { 'text-field': ['get', 'nama'], 'text-font': ['Noto Sans Regular'], 'text-size': 11, 'text-allow-overlap': false, 'text-padding': 4 }, paint: { 'text-color': '#ffe082', 'text-halo-color': '#000000', 'text-halo-width': 1.5 } });
+        }
+      } else if (key === 'batas-desakel' && !peta.getSource('batas-desakel')) {
+        await muatSkrip3D('data/batas-desakel.js?v=20261230-wilayah');
+        const fc = (window.DATA || {}).admDesaKel;
+        if (fc) {
+          peta.addSource('batas-desakel', { type: 'geojson', data: fc });
+          peta.addSource('batas-desakel-label', { type: 'geojson', data: { type: 'FeatureCollection', features: fc.features.map((f) => { const p = f.properties || {}; const n = p.NAMOBJ || p.WADMKD || p.WADMKC; const c = n ? (function(g){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;const sc=(a)=>{if(typeof a[0]==='number'){x0=Math.min(x0,a[0]);x1=Math.max(x1,a[0]);y0=Math.min(y0,a[1]);y1=Math.max(y1,a[1]);}else for(let i=0;i<a.length;i++)sc(a[i]);};if(g&&g.coordinates)sc(g.coordinates);return Number.isFinite(x0)?[(x0+x1)/2,(y0+y1)/2]:null;})(f.geometry) : null; return (n&&c)?{type:'Feature',properties:{nama:n},geometry:{type:'Point',coordinates:c}}:null; }).filter(Boolean) } });
+          tambahLayer('batas-desakel', { id: 'batas-desakel', type: 'line', source: 'batas-desakel', paint: { 'line-color': '#ff80ab', 'line-width': 0.9, 'line-opacity': 0.9 } });
+          tambahLayer('batas-desakel', { id: 'batas-desakel-label', type: 'symbol', source: 'batas-desakel-label', minzoom: 11, layout: { 'text-field': ['get', 'nama'], 'text-font': ['Noto Sans Regular'], 'text-size': 10, 'text-allow-overlap': false, 'text-padding': 4 }, paint: { 'text-color': '#ff80ab', 'text-halo-color': '#000000', 'text-halo-width': 1.5 } });
+        }
+      } else if (key === 'sungai' && !peta.getSource('sungai')) {
+        await muatSkrip3D('data/sungai.js');
+        const fc = (window.DATA || {}).sungai;
+        if (fc) {
+          peta.addSource('sungai', { type: 'geojson', data: fc });
+          tambahLayer('sungai', { id: 'sungai', type: 'line', source: 'sungai', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['match', ['to-number', ['get', 'orde'], 3], 1, '#4fc3f7', 2, '#29b6f6', '#81d4fa'], 'line-width': ['interpolate', ['linear'], ['zoom'], 9, ['match', ['to-number', ['get', 'orde'], 3], 1, 2.4, 2, 1.4, 0.8], 14, ['match', ['to-number', ['get', 'orde'], 3], 1, 6, 2, 3.5, 2]] } });
+        }
       }
+    };
+
+    document.querySelectorAll('input[data-layer]').forEach((c) => c.addEventListener('change', async () => {
+      const setVis = (k, nyala) => KELOMPOK[k].forEach((id) => { if (peta.getLayer(id)) peta.setLayoutProperty(id, 'visibility', nyala ? 'visible' : 'none'); });
+      if (c.checked) await pastikanLayer3D(c.dataset.layer);
+      setVis(c.dataset.layer, c.checked);
     }));
+
+    // ---- Cari Wilayah di Peta 3D ----
+    const inputCari3D = document.getElementById('cariWilayah3D');
+    const hasilCari3D = document.getElementById('hasilWilayah3D');
+    const cariIndex3D = (q) => {
+      const s = String(q || '').trim().toLowerCase();
+      if (!s) return [];
+      const idx = window.WILAYAH_INDEX || [];
+      const exact = [], part = [];
+      for (let i = 0; i < idx.length; i++) {
+        const it = idx[i], n = (it.n || '').toLowerCase();
+        if (n.startsWith(s)) exact.push(it);
+        else if (n.includes(s) || (it.k || '').toLowerCase().includes(s) || (it.c || '').toLowerCase().includes(s)) part.push(it);
+        if (exact.length + part.length >= 10) break;
+      }
+      return exact.concat(part).slice(0, 8);
+    };
+    const pergiKe3D = async (item) => {
+      if (!item || !item.b) return;
+      const key = item.j === 'kab' ? 'batas' : (item.j === 'kec' ? 'batas-kec' : 'batas-desakel');
+      const cb = document.querySelector(`input[data-layer="${key}"]`);
+      if (cb && !cb.checked) { cb.checked = true; cb.dispatchEvent(new Event('change')); }
+      await pastikanLayer3D(key);
+      const kam = peta.cameraForBounds([[item.b[1], item.b[0]], [item.b[3], item.b[2]]], { padding: { top: 60, bottom: 60, left: isMobile3D ? 40 : 320, right: 60 }, maxZoom: item.j === 'des' ? 14 : 12 });
+      if (kam) peta.flyTo({ ...kam, pitch: 55, duration: 1500, essential: true });
+    };
+    if (inputCari3D && hasilCari3D) {
+      inputCari3D.addEventListener('input', () => {
+        const m = cariIndex3D(inputCari3D.value);
+        if (!m.length) { hasilCari3D.hidden = true; hasilCari3D.innerHTML = ''; return; }
+        hasilCari3D.hidden = false;
+        hasilCari3D.innerHTML = m.map((x, i) => `<button type="button" data-i="${i}" style="display:block;width:100%;text-align:left;padding:6px 10px;border:0;border-bottom:1px solid #eef2f6;background:#fff;cursor:pointer;font-size:12px"><b>${esc(x.n)}</b> <span style="color:#64748b">(${esc(x.k || '')})</span></button>`).join('');
+        hasilCari3D.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
+          const item = m[Number(b.dataset.i)];
+          inputCari3D.value = item.n; hasilCari3D.hidden = true; pergiKe3D(item);
+        }));
+      });
+      inputCari3D.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); const m = cariIndex3D(inputCari3D.value); if (m.length) { inputCari3D.value = m[0].n; hasilCari3D.hidden = true; pergiKe3D(m[0]); } }
+      });
+    }
 
     const geser = document.getElementById('kelipatan');
     geser.addEventListener('input', () => {

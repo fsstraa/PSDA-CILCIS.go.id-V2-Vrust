@@ -475,13 +475,29 @@ function openWebgisMapModal() {
   document.body.style.overflow = 'hidden';
   const frame = document.getElementById('webgisTmaFrame');
   if (frame && !frame.getAttribute('src')) {
-    frame.setAttribute('src', frame.getAttribute('data-src') || 'webgis/index.html?embed=1&v=20261230-no-status-tma');
+    frame.setAttribute('src', frame.getAttribute('data-src') || 'webgis/index.html?embed=1&v=20261230-wilayah2');
   }
-  try {
-    if (frame && frame.contentWindow) {
-      frame.contentWindow.postMessage('refresh-webgis-tma', '*');
-    }
-  } catch (_) {}
+  const searchInput = document.getElementById('webgisModalSearchInput');
+  if (searchInput && !searchInput.dataset.bound) {
+    searchInput.dataset.bound = '1';
+    let timer = 0;
+    const kirimCari = () => {
+      const q = searchInput.value.trim();
+      if (!q || !frame || !frame.contentWindow) return;
+      frame.contentWindow.postMessage({ type: 'cari-wilayah', query: q }, '*');
+    };
+    searchInput.addEventListener('input', () => {
+      clearTimeout(timer);
+      timer = setTimeout(kirimCari, 350);
+    });
+    searchInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        clearTimeout(timer);
+        kirimCari();
+      }
+    });
+  }
 }
 
 function closeWebgisMapModal() {

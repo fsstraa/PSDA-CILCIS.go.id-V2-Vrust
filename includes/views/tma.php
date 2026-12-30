@@ -90,19 +90,25 @@
       </div>
 
       <!-- Popup Modal Peta WebGIS Interaktif -->
-      <div id="webgisMapModal" class="fixed inset-0 z-50 hidden bg-slate-900/75 p-2 sm:p-4 flex items-center justify-center" role="dialog" aria-modal="true" aria-labelledby="webgisMapModalTitle">
-        <div class="w-full h-full max-w-[1600px] bg-white rounded-2xl overflow-hidden shadow-2xl border border-slate-200 flex flex-col">
-          <div class="bg-white border-b border-slate-200 px-3 sm:px-5 py-2.5 sm:py-3 flex items-center justify-between gap-2 shrink-0">
-            <div class="min-w-0">
+      <div id="webgisMapModal" class="fixed inset-0 z-50 hidden bg-slate-900/75 p-3 sm:p-5 flex items-center justify-center" role="dialog" aria-modal="true" aria-labelledby="webgisMapModalTitle">
+        <div class="w-full h-full max-w-[1440px] mx-auto bg-white rounded-2xl overflow-hidden shadow-2xl border border-slate-200 flex flex-col">
+          <div class="bg-white border-b border-slate-200 px-4 sm:px-6 py-3 grid grid-cols-1 md:grid-cols-3 items-center gap-3 shrink-0">
+            <div class="min-w-0 text-center md:text-left">
               <h3 id="webgisMapModalTitle" class="text-sm sm:text-base font-black text-jabar-navy truncate">Peta Interaktif WebGIS WS Ciliwung-Cisadane</h3>
-              <p class="text-[10px] sm:text-xs text-slate-500 truncate">Jaringan pos hidrologi (TMA, PCH, PDA), irigasi, situ, dan batas wilayah.</p>
+              <p class="text-[11px] text-slate-500 truncate">Wilayah sungai, irigasi, situ, dan batas administrasi.</p>
             </div>
-            <div class="flex items-center gap-2 shrink-0">
-              <a href="webgis/peta-3d.html" target="_blank" rel="noopener" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-jabar-navy text-[11px] sm:text-xs font-bold flex items-center gap-1 transition-colors">
+            <div class="w-full max-w-sm mx-auto">
+              <div class="relative">
+                <i class="ph-bold ph-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm pointer-events-none"></i>
+                <input id="webgisModalSearchInput" type="search" placeholder="Ketik Kab/Kota, Kecamatan, Desa..." class="w-full pl-9 pr-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-sky-500 focus:outline-none text-xs font-semibold text-jabar-navy" autocomplete="off">
+              </div>
+            </div>
+            <div class="flex items-center justify-center md:justify-end gap-2 shrink-0">
+              <a href="webgis/peta-3d.html" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-jabar-navy text-xs font-bold flex items-center gap-1.5 transition-colors">
                 <i class="ph-bold ph-cube text-sm"></i>
-                <span class="hidden sm:inline">Peta 3D</span>
+                <span>Peta 3D</span>
               </a>
-              <button type="button" onclick="closeWebgisMapModal()" class="px-3 sm:px-3.5 py-1.5 rounded-xl bg-jabar-navy hover:bg-jabar-blue text-white text-[11px] sm:text-xs font-bold flex items-center gap-1.5 transition-colors shadow-sm" aria-label="Tutup Peta">
+              <button type="button" onclick="closeWebgisMapModal()" class="px-3.5 py-1.5 rounded-xl bg-jabar-navy hover:bg-jabar-blue text-white text-xs font-bold flex items-center gap-1.5 transition-colors shadow-sm" aria-label="Tutup Peta">
                 <i class="ph-bold ph-x text-sm"></i>
                 <span>Tutup Peta</span>
               </button>
@@ -111,7 +117,7 @@
           <div class="flex-1 bg-slate-100 relative">
             <iframe
               id="webgisTmaFrame"
-              data-src="webgis/index.html?embed=1&v=20261230-no-status-tma"
+              data-src="webgis/index.html?embed=1&v=20261230-wilayah2"
               class="w-full h-full border-0 block"
               title="WebGIS Sumber Daya Air UPTD PSDA WS Ciliwung-Cisadane"
               allowfullscreen>
