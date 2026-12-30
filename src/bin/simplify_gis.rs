@@ -47,13 +47,17 @@ fn dp_step(pts: &[[f64; 2]], first: usize, last: usize, sq_tol: f64, keep: &mut 
     }
 }
 
+fn round4(v: f64) -> f64 {
+    (v * 10_000.0).round() / 10_000.0
+}
+
 fn round5(v: f64) -> f64 {
     (v * 100_000.0).round() / 100_000.0
 }
 
 fn simplify_line(pts: &[[f64; 2]], tol: f64) -> Vec<[f64; 2]> {
     if pts.len() <= 2 {
-        return pts.iter().map(|p| [round5(p[0]), round5(p[1])]).collect();
+        return pts.iter().map(|p| [round4(p[0]), round4(p[1])]).collect();
     }
     let mut keep = vec![false; pts.len()];
     keep[0] = true;
@@ -63,7 +67,7 @@ fn simplify_line(pts: &[[f64; 2]], tol: f64) -> Vec<[f64; 2]> {
     pts.iter()
         .enumerate()
         .filter(|(i, _)| keep[*i])
-        .map(|(_, p)| [round5(p[0]), round5(p[1])])
+        .map(|(_, p)| [round4(p[0]), round4(p[1])])
         .collect()
 }
 
@@ -234,7 +238,7 @@ fn main() {
         }
     }
 
-    if let Ok(kec) = process_file(Path::new("webgis/data/batas-kecamatan.js"), 0.00028, true) {
+    if let Ok(kec) = process_file(Path::new("webgis/data/batas-kecamatan.js"), 0.00045, true) {
         if let Some(feats) = kec.get("features").and_then(|v| v.as_array()) {
             for f in feats {
                 let p = &f["properties"];
@@ -256,7 +260,7 @@ fn main() {
         }
     }
 
-    if let Ok(des) = process_file(Path::new("webgis/data/batas-desakel.js"), 0.00025, true) {
+    if let Ok(des) = process_file(Path::new("webgis/data/batas-desakel.js"), 0.00045, true) {
         if let Some(feats) = des.get("features").and_then(|v| v.as_array()) {
             for f in feats {
                 let p = &f["properties"];
@@ -280,7 +284,7 @@ fn main() {
         }
     }
 
-    let _ = process_file(Path::new("webgis/data/sungai.js"), 0.00022, false);
+    let _ = process_file(Path::new("webgis/data/sungai.js"), 0.00035, true);
 
     let idx_js = format!(
         "window.WILAYAH_INDEX = {};\n",

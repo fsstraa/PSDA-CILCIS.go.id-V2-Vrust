@@ -215,10 +215,15 @@ document.getElementById('kaki-sumber').title = ID.sumber || '';   // teks lengka
 
   /* ---------- Wilayah Sungai ---------- */
   const WARNA_WS = '#b026e8';
+  const kanvasWS = L.canvas({ pane: 'pWS', padding: 0.5 });
   const wsGeo = L.geoJSON(window.DATA.ws, {
     pane: 'pWS',
-    style: { color: WARNA_WS, weight: 2, opacity: 1, fill: false },
-    onEachFeature: (f, l) => { l.bindTooltip(f.properties.nama, { sticky: true }); l.bindPopup(`<b>Wilayah Sungai</b><br>${f.properties.nama}`); }
+    renderer: kanvasWS,
+    style: { color: WARNA_WS, weight: 2, opacity: 1, fill: false }
+  });
+  wsGeo.on('click', (e) => {
+    const p = e.propagatedFrom && e.propagatedFrom.feature && e.propagatedFrom.feature.properties;
+    if (p) L.popup().setLatLng(e.latlng).setContent(`<b>Wilayah Sungai</b><br>${p.nama}`).openOn(peta);
   });
   const wsLayer = wsGeo;
   Fitur.daftar('wilayah-sungai', wsLayer, false, { judul: 'Wilayah Sungai', isi: [{ warna: WARNA_WS, label: 'WS Ciliwung-Cisadane', gelap: true }] });
@@ -227,16 +232,15 @@ document.getElementById('kaki-sumber').title = ID.sumber || '';   // teks lengka
   const warnaDas = {};
   window.DATA.das.features.forEach((f, i) => { warnaDas[f.properties.nama] = palet[i % palet.length]; });
   const fmtHa = (n) => n.toLocaleString('id-ID');
+  const kanvasDAS = L.canvas({ pane: 'pDAS', padding: 0.5 });
   const dasLayer = L.geoJSON(window.DATA.das, {
     pane: 'pDAS',
-    style: (f) => ({ color: warnaDas[f.properties.nama], weight: 1.8, opacity: 1, fillColor: warnaDas[f.properties.nama], fillOpacity: .42 }),
-    onEachFeature: (f, l) => {
-      const p = f.properties;
-      l.bindTooltip(`<b>DAS ${p.nama}</b><br>Luas ± ${fmtHa(p.luas_ha)} ha`, { sticky: true, className: 'tip-das' });
-      l.bindPopup(`<b>DAS ${p.nama}</b><br>${p.ws}<br>Luas ± ${fmtHa(p.luas_ha)} ha (hitungan dari data yang disederhanakan)`);
-      l.on('mouseover', () => l.setStyle({ fillOpacity: .62, weight: 2.6 }));
-      l.on('mouseout', () => dasLayer.resetStyle(l));
-    }
+    renderer: kanvasDAS,
+    style: (f) => ({ color: warnaDas[f.properties.nama], weight: 1.8, opacity: 1, fillColor: warnaDas[f.properties.nama], fillOpacity: .42 })
+  });
+  dasLayer.on('click', (e) => {
+    const p = e.propagatedFrom && e.propagatedFrom.feature && e.propagatedFrom.feature.properties;
+    if (p) L.popup().setLatLng(e.latlng).setContent(`<b>DAS ${p.nama}</b><br>${p.ws}<br>Luas ± ${fmtHa(p.luas_ha)} ha`).openOn(peta);
   });
   Fitur.daftar('batas-das', dasLayer, false, {
     judul: 'Batas DAS',
@@ -249,13 +253,13 @@ document.getElementById('kaki-sumber').title = ID.sumber || '';   // teks lengka
   const sungaiLayer = L.geoJSON(null, {
     pane: 'pSungai',
     renderer: kanvasSungai,
-    style: (f) => Object.assign({ opacity: .95, lineCap: 'round' }, gayaSungai[f.properties.orde]),
-    onEachFeature: (f, l) => {
-      const p = f.properties;
-      const nama = p.nama ? p.nama.charAt(0).toUpperCase() + p.nama.slice(1) : 'Tanpa nama';
-      l.bindTooltip(nama, { sticky: true });
-      l.bindPopup(`<b>${nama}</b><br>Orde ${p.orde}${p.das ? '<br>DAS ' + p.das : ''}`);
-    }
+    style: (f) => Object.assign({ opacity: .95, lineCap: 'round' }, gayaSungai[f.properties.orde])
+  });
+  sungaiLayer.on('click', (e) => {
+    const p = e.propagatedFrom && e.propagatedFrom.feature && e.propagatedFrom.feature.properties;
+    if (!p) return;
+    const nama = p.nama ? p.nama.charAt(0).toUpperCase() + p.nama.slice(1) : 'Tanpa nama';
+    L.popup().setLatLng(e.latlng).setContent(`<b>${nama}</b><br>Orde ${p.orde}${p.das ? '<br>DAS ' + p.das : ''}`).openOn(peta);
   });
   let sungaiStatus = 'belum';
   sungaiLayer.on('add', () => {
@@ -286,14 +290,15 @@ document.getElementById('kaki-sumber').title = ID.sumber || '';   // teks lengka
 
   /* ---------- Batas Administrasi (sementara: Kabupaten/Kota) ----------
      Garis putih tanpa isian, nama wilayah putih dengan tepi gelap agar terbaca di atas citra. */
+  const kanvasKab = L.canvas({ pane: 'pAdm', padding: 0.5 });
   const geoAdm = L.geoJSON(window.DATA.admKabKota, {
     pane: 'pAdm',
-    style: { color: '#ffffff', weight: 2.2, opacity: .95, fill: false },
-    onEachFeature: (f, l) => {
-      l.bindPopup(`<b>${f.properties.nama}</b><br>${f.properties.jenis}`);
-      l.on('mouseover', () => l.setStyle({ weight: 2.5, opacity: 1 }));
-      l.on('mouseout', () => geoAdm.resetStyle(l));
-    }
+    renderer: kanvasKab,
+    style: { color: '#ffffff', weight: 2.2, opacity: .95, fill: false }
+  });
+  geoAdm.on('click', (e) => {
+    const p = e.propagatedFrom && e.propagatedFrom.feature && e.propagatedFrom.feature.properties;
+    if (p) L.popup().setLatLng(e.latlng).setContent(`<b>${p.nama}</b><br>${p.jenis}`).openOn(peta);
   });
   const labelAdm = window.DATA.admKabKota.features.map((f) =>
     L.marker(f.properties.label || L.geoJSON(f).getBounds().getCenter(), {   // cadangan: pusat kotak batas jika data lama tanpa posisi
@@ -1516,24 +1521,24 @@ formLogin.addEventListener('submit', (e) => {
     const opsi = {
       pane: 'pAdm',
       renderer: kanvasAdm,
-      style: { color: warna, weight, opacity: 0.95, fill: false },
-      onEachFeature: (f, l) => {
-        const p = f.properties || {};
-        const nama = p.NAMOBJ || p.WADMKD || p.WADMKC || judul;
-        const kab = p.WADMKK === 'Bogor' || p.WADMKK === 'Bekasi' ? `Kabupaten ${p.WADMKK}` : p.WADMKK;
-        l.bindPopup(`<b>${esc(nama)}</b>` + tabel([
-          ['Tingkat', ketJenis],
-          ['Kecamatan', p.WADMKC],
-          ['Kabupaten/Kota', kab],
-          ['Luas', ada(p.LUASWH) ? `${Number(p.LUASWH).toLocaleString('id-ID', { maximumFractionDigits: 2 })} km²` : null],
-          ['Sumber', 'Geoservice BIG (Batas Wilayah Juni 2026)']
-        ]));
-      }
+      style: { color: warna, weight, opacity: 0.95, fill: false }
     };
     const legenda = { judul, isi: [{ garis: true, warna, tebal: weight, label: `${judul} (BIG)`, gelap: true }] };
     const minZoomLabel = idItem === 'batas-kec' ? 9 : 11;
     const clsLabel = idItem === 'batas-kec' ? 'label-kec' : 'label-desakel';
     const geo = L.geoJSON(null, opsi);
+    geo.on('click', (e) => {
+      const p = (e.propagatedFrom && e.propagatedFrom.feature && e.propagatedFrom.feature.properties) || {};
+      const nama = p.NAMOBJ || p.WADMKD || p.WADMKC || judul;
+      const kab = p.WADMKK === 'Bogor' || p.WADMKK === 'Bekasi' ? `Kabupaten ${p.WADMKK}` : p.WADMKK;
+      L.popup().setLatLng(e.latlng).setContent(`<b>${esc(nama)}</b>` + tabel([
+        ['Tingkat', ketJenis],
+        ['Kecamatan', p.WADMKC],
+        ['Kabupaten/Kota', kab],
+        ['Luas', ada(p.LUASWH) ? `${Number(p.LUASWH).toLocaleString('id-ID', { maximumFractionDigits: 2 })} km²` : null],
+        ['Sumber', 'Geoservice BIG (Batas Wilayah Juni 2026)']
+      ])).openOn(peta);
+    });
     const labelGrup = L.layerGroup();
     const grup = L.layerGroup([geo, labelGrup]);
     let labelMarkers = [];

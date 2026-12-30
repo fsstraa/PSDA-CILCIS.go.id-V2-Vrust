@@ -301,9 +301,9 @@
       version: 8,
       glyphs: 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf',
       sources: {
-        dem: { type: 'raster-dem', tiles: ['potong://semua/{z}/{x}/{y}'], tileSize: 256, encoding: 'mapbox',
+        dem: { type: 'raster-dem', tiles: [`${DASAR}data/terrain/{z}/{x}/{y}.png`], tileSize: 256, encoding: 'mapbox',
           minzoom: 8, maxzoom: 12, bounds: BATAS_DEM, attribution: 'Ketinggian: DEMNAS, Badan Informasi Geospasial' },
-        demBayangan: { type: 'raster-dem', tiles: ['potong://semua/{z}/{x}/{y}'], tileSize: 256, encoding: 'mapbox',
+        demBayangan: { type: 'raster-dem', tiles: [`${DASAR}data/terrain/{z}/{x}/{y}.png`], tileSize: 256, encoding: 'mapbox',
           minzoom: 8, maxzoom: 12, bounds: BATAS_DEM }
       },
       layers: [{ id: 'latar', type: 'background', paint: { 'background-color': '#eef2f4' } }]
@@ -480,7 +480,6 @@
 
       pilihDasar(baca('dasar') || 'satelit');
       muatSitu();
-      muatIrigasi();
       isiTombolWilayah();
     });
 
@@ -627,7 +626,7 @@
     function pilihWilayah(kunci, dariTombol) {
       const w = WILAYAH[kunci];
       terpilih = w ? kunci : 'semua';
-      const ubin = [`potong://${terpilih}/{z}/{x}/{y}`];
+      const ubin = w ? [`potong://${terpilih}/{z}/{x}/{y}`] : [`${DASAR}data/terrain/{z}/{x}/{y}.png`];
       peta.getSource('dem').setTiles(ubin);
       peta.getSource('demBayangan').setTiles(ubin);
       // topeng = persegi besar dengan lubang seluas wilayah terpilih
@@ -666,8 +665,12 @@
     const muatSkrip3D = (src) => new Promise((res, rej) => {
       const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s);
     });
+    let irigasiDimuat = false;
     const pastikanLayer3D = async (key) => {
-      if (key === 'batas-kec' && !peta.getSource('batas-kec')) {
+      if (['bendung', 'saluran-irigasi', 'bangunan-irigasi', 'sawah-irigasi'].includes(key) && !irigasiDimuat) {
+        irigasiDimuat = true;
+        await muatIrigasi();
+      } else if (key === 'batas-kec' && !peta.getSource('batas-kec')) {
         await muatSkrip3D('data/batas-kecamatan.js?v=20261230-wilayah');
         const fc = (window.DATA || {}).admKecamatan;
         if (fc) {
