@@ -93,9 +93,6 @@ document.getElementById('kaki-sumber').title = ID.sumber || '';   // teks lengka
     const nyala = {};
     el.querySelectorAll('input[data-layer]').forEach((k) => { nyala[k.dataset.layer] = k.checked; });
     el.innerHTML = K.menu.map((g) => {
-      if (g.jenis === 'aksi-status-tma') {
-        return `<div class="menu-aksi-wrap"><button type="button" class="menu-aksi" data-action="open-status-tma">${ikon(g.ikon)}<span class="nm">${g.nama}</span><span class="aksi-badge">Grafik</span></button></div>`;
-      }
       const buka = (g.id in terbuka) ? terbuka[g.id] : g.buka;
       return `<details data-id="${g.id}"${buka ? ' open' : ''}><summary>${ikon(g.ikon)}<span class="nm">${g.nama}</span><span class="jml"></span></summary>${isiMenu(g)}</details>`;
     }).join('');
@@ -145,16 +142,6 @@ document.getElementById('kaki-sumber').title = ID.sumber || '';   // teks lengka
       });
     }
     ringkas();
-  });
-
-  document.getElementById('menu').addEventListener('click', (e) => {
-    const btn = e.target && e.target.closest ? e.target.closest('[data-action="open-status-tma"]') : null;
-    if (!btn) return;
-    if (window.parent && window.parent !== window) {
-      window.parent.postMessage('open-status-tma', '*');
-    } else {
-      window.location.href = '../#tma';
-    }
   });
 
   const isEmbed = new URLSearchParams(window.location.search).get('embed') === '1' || window.self !== window.top;

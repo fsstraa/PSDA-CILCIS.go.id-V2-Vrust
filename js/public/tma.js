@@ -500,12 +500,6 @@ function closeStatusTmaModal() {
   closeWebgisMapModal();
 }
 
-window.addEventListener('message', (e) => {
-  if (e && e.data === 'open-status-tma') {
-    openStatusTmaModal();
-  }
-});
-
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     const modal = document.getElementById('webgisMapModal');
