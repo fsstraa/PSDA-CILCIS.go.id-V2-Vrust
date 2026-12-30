@@ -311,7 +311,14 @@ document.getElementById('kaki-sumber').title = ID.sumber || '';   // teks lengka
     isi: [{ garis: true, warna: '#ffffff', tebal: 2.2, label: 'Batas Kabupaten/Kota', gelap: true }]
   });
   batasAwal = geoAdm.getBounds();
-  peta.fitBounds(batasAwal);
+  const fokusAwal = () => {
+    peta.invalidateSize();
+    if (batasAwal && batasAwal.isValid()) peta.fitBounds(batasAwal, { padding: [16, 16] });
+  };
+  requestAnimationFrame(() => setTimeout(fokusAwal, 60));
+  window.addEventListener('message', (e) => {
+    if (e && e.data && e.data.type === 'reset-view') fokusAwal();
+  });
 })();
 
 /* ==========================================================================
@@ -503,17 +510,24 @@ async function bacaShp(base, namaDI) {
       ? { judul: d.nama + ' (kondisi)', isi: LEGENDA_KONDISI }
       : { judul: d.nama, isi: [{ warna: d.kunci === 'bendung' ? cfg.style.fillColor : cfg.style.color, label: d.nama }] };
 
-    /* daftarkan ke menu: setelah ini "Belum tersedia" hilang */
+    /* daftarkan ke menu: lazy-load shapefile hanya saat layer dicentang */
     Fitur.daftar(id || d.kunci, layer, false, legenda);
 
-    /* isi data di latar belakang; kondisi terburuk digambar paling atas supaya tidak tertutup yang baik */
-    muat(cfg).then((fitur) => {
-      if (d.kunci === 'bangunan_irigasi' || d.kunci === 'saluran_irigasi') {
-        fitur.sort((x, y) => tingkat((x.properties || {}).kondisi) - tingkat((y.properties || {}).kondisi));
-      }
-      layer.addData({ type: 'FeatureCollection', features: fitur });
-      console.log(d.kunci, '→', fitur.length, 'fitur');
-    }).catch((e) => console.error('Gagal memuat', d.kunci, e));
+    let statusIrigasi = 'belum';
+    layer.on('add', () => {
+      if (statusIrigasi !== 'belum') return;
+      statusIrigasi = 'memuat';
+      muat(cfg).then((fitur) => {
+        if (d.kunci === 'bangunan_irigasi' || d.kunci === 'saluran_irigasi') {
+          fitur.sort((x, y) => tingkat((x.properties || {}).kondisi) - tingkat((y.properties || {}).kondisi));
+        }
+        layer.addData({ type: 'FeatureCollection', features: fitur });
+        statusIrigasi = 'siap';
+      }).catch((e) => {
+        statusIrigasi = 'belum';
+        console.error('Gagal memuat', d.kunci, e);
+      });
+    });
   });
 })();
 

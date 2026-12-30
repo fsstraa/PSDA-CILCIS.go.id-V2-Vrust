@@ -47,7 +47,7 @@ body.embed-mode #tombol-menu-embed{display:inline-flex}
 #peta{flex:1;min-width:0;height:100%;background:#dfe5ec}
 
 /* menu */
-#menu{width:304px;flex:none;overflow-y:auto;background:var(--panel);border-right:1px solid var(--line);z-index:1000}
+#menu{width:304px;height:100%;max-height:100%;flex:none;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;background:var(--panel);border-right:1px solid var(--line);z-index:1000}
 #menu.tutup{display:none}
 #menu details{border-bottom:1px solid var(--line)}
 #menu summary{list-style:none;cursor:pointer;padding:12px 14px;font-weight:600;color:var(--navy);display:flex;align-items:center;gap:10px}
@@ -121,7 +121,7 @@ body.embed-mode #tombol-menu-embed{display:inline-flex}
   .judul .sub,.judul .instansi{font-size:.72rem}
   .isi{flex-direction:column}
   #peta{order:1;flex:1 1 56%;min-height:220px;width:100%}
-  #menu{order:2;position:relative;left:auto;top:auto;bottom:auto;width:100%;max-width:none;height:44%;min-height:170px;border-right:0;border-top:2px solid var(--line);box-shadow:0 -4px 12px rgba(10,46,92,.12)}
+  #menu{order:2;position:relative;left:auto;top:auto;bottom:auto;width:100%;max-width:none;height:44%;max-height:44%;min-height:170px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;border-right:0;border-top:2px solid var(--line);box-shadow:0 -4px 12px rgba(10,46,92,.12)}
   body.embed-mode #tombol-menu-embed{left:54px!important;right:auto!important;top:10px;padding:7px 12px;font-size:.76rem}
   .legenda{width:170px;max-height:38%;font-size:.74rem;right:10px;top:10px;bottom:auto}
   .kaki{padding:5px 12px;font-size:.72rem}

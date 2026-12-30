@@ -476,6 +476,8 @@ function openWebgisMapModal() {
   const frame = document.getElementById('webgisTmaFrame');
   if (frame && !frame.getAttribute('src')) {
     frame.setAttribute('src', frame.getAttribute('data-src') || 'webgis/index.html?embed=1&v=20261230-wilayah2');
+  } else if (frame && frame.contentWindow) {
+    try { frame.contentWindow.postMessage({ type: 'reset-view' }, '*'); } catch (_) {}
   }
   const searchInput = document.getElementById('webgisModalSearchInput');
   if (searchInput && !searchInput.dataset.bound) {
